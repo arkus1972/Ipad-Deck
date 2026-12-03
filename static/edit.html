@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck – edytor</title>
+<link rel="stylesheet" href="tile.css">
+<style>
+html, body { margin: 0; background: #0a0a0b; color: #e9e6df; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #2f9bff; }
+.mono, .cap { font-family: Menlo, "Courier New", monospace; }
+.cap { font-size: 10px; letter-spacing: 2px; color: #6d6e72; text-transform: uppercase; display: block; margin: 14px 0 6px; }
+#top { padding: 16px 24px; border-bottom: 1px solid #222326; overflow: hidden; }
+#top h1 { float: left; margin: 0; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; line-height: 36px; }
+#top .r { float: right; }
+button, .btn { -webkit-appearance: none; border: 0; border-radius: 9px; background: #1f2022; color: #e9e6df; font: 600 13px -apple-system, Helvetica, sans-serif;
+  padding: 0 14px; height: 36px; line-height: 36px; margin-left: 6px; cursor: pointer; text-decoration: none; display: inline-block;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 6px rgba(0,0,0,.4); }
+button.primary { background: #ff6a1a; color: #140a04; }
+button.danger { color: #ff6b61; }
+#wrap { padding: 18px 24px; overflow: hidden; }
+#left { float: left; width: 58%; }
+#right { float: right; width: 38%; background: #111113; border: 1px solid #222326; border-radius: 14px; padding: 6px 18px 18px; box-sizing: border-box; }
+#tabs span { display: inline-block; padding: 0 12px; height: 30px; border-radius: 7px; margin: 0 6px 6px 0; cursor: pointer; vertical-align: top;
+  font: 600 11px Menlo, monospace; line-height: 30px; letter-spacing: 1.5px; text-transform: uppercase; color: #6d6e72; background: #141416; }
+#tabs span.active { background: #1f2022; color: #e9e6df; }
+/* podgląd = panel iPada 1024 × 768 (te same kafle co na panelu: tile.css + layout.js) */
+#pvwrap { padding: 12px 0 0; border-bottom: 1px solid #222326; }
+#pvhead { padding: 0 24px; overflow: hidden; }
+#pvscale { float: right; font: 500 11px Menlo, monospace; color: #6d6e72; line-height: 30px; }
+#pvbox { position: relative; margin: 6px auto 0; overflow: hidden; }
+#pvframe { position: absolute; left: 0; top: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
+#prev { position: relative; margin: 12px 20px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#prev .cell { cursor: pointer; }
+#prev img, #prev svg { pointer-events: none; -webkit-user-drag: none; }
+#prev .tile.sel { box-shadow: inset 0 0 0 3px #2f9bff, 0 6px 14px rgba(0,0,0,.55); }
+#prev .cell.lift { z-index: 5; }
+#prev .cell.lift .tile { -webkit-transform: scale(1.06); transform: scale(1.06); opacity: .92; box-shadow: inset 0 0 0 3px #ff6a1a, 0 14px 30px rgba(0,0,0,.8); }
+#prev .addt { position: relative; height: 100%; border-radius: 14px; border: 2px dashed #34363a; box-sizing: border-box;
+  text-align: center; font-size: 44px; color: #4c4d51; }
+input[type=text], select, textarea { width: 100%; box-sizing: border-box; background: #1b1c1e; color: #e9e6df; border: 1px solid #2a2b2e; border-radius: 8px;
+  padding: 9px 10px; font: 14px -apple-system, Helvetica, sans-serif; -webkit-appearance: none; }
+textarea { font-family: Menlo, monospace; font-size: 12px; height: 70px; }
+select { background-image: none; }
+input[type=range] { width: 100%; margin: 6px 0 0; }
+.hint { font-size: 12px; color: #6d6e72; margin-top: 6px; line-height: 1.4; }
+.row { overflow: hidden; }
+.row .half { float: left; width: 48%; } .row .half + .half { float: right; }
+.chk { margin-top: 14px; font-size: 14px; }
+.chk input { margin-right: 8px; }
+#icons { overflow: hidden; margin-top: 4px; }
+#icons span { float: left; width: 34px; height: 34px; margin: 0 4px 4px 0; border-radius: 7px; background: #1b1c1e; cursor: pointer; text-align: center; }
+#icons span.sel { background: #2f9bff; }
+#icons svg { width: 20px; height: 20px; margin-top: 7px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#icons span.t { font: 600 9px Menlo, monospace; line-height: 34px; color: #e9e6df; }
+.actions { margin-top: 18px; }
+.actions button { margin: 0 6px 6px 0; }
+#msg { display: none; position: fixed; left: 50%; top: 18px; width: 320px; margin-left: -160px; text-align: center; padding: 10px; border-radius: 10px;
+  background: #1f2022; border: 1px solid #34363a; font: 600 13px Menlo, monospace; z-index: 9; }
+#pageset { margin-top: 18px; padding-top: 6px; border-top: 1px solid #222326; }
+@media (max-width: 800px) { #left, #right { float: none; width: auto; } #right { margin-top: 18px; } }
+</style>
+</head>
+<body>
+<div id="top"><h1>Edytor kafli</h1>
+  <div class="r"><a class="btn" id="back" href="./">← Panel</a><button class="primary" id="save">Zapisz</button></div>
+</div>
+<div id="pvwrap">
+  <div id="pvhead"><span id="pvscale"></span><div id="tabs"></div></div>
+  <div id="pvbox"><div id="pvframe"><div id="prev"></div></div></div>
+</div>
+<div id="wrap">
+  <div id="left">
+    <div id="pageset">
+      <span class="cap">Strona</span>
+      <div class="row"><div class="half"><input type="text" id="pname" placeholder="Nazwa strony"></div>
+        <div class="half"><select id="pcols"></select></div></div>
+      <div class="actions"><button id="padd">+ Nowa strona</button><button id="pleft">← Przesuń</button><button id="pright">Przesuń →</button><button class="danger" id="pdel">Usuń stronę</button></div>
+      <span class="cap">Rozmiar ikon na tej stronie: <span id="psize-v"></span></span>
+      <input type="range" id="psize" min="60" max="400" step="5">
+      <label class="chk"><input type="checkbox" id="psize-def">Domyślny (jak dla wszystkich stron)</label>
+      <span class="cap">Rozmiar ikon (wszystkie strony): <span id="gsize-v"></span></span>
+      <input type="range" id="gsize" min="60" max="400" step="5">
+      <div class="hint">Ikona nigdy nie wyjdzie poza kafel: przy dużych wartościach ogranicza ją rozmiar kafla.</div>
+      <span class="cap">Ikony na tej stronie:</span>
+      <select id="pmono"><option value="">Domyślnie (jak wszystkie strony)</option><option value="0">Kolorowe</option><option value="1">Czarno-białe</option></select>
+      <label class="chk"><input type="checkbox" id="gmono">Ikony czarno-białe (wszystkie strony)</label>
+      <label class="chk"><input type="checkbox" id="hidenum">Ukryj numery kafli (więcej miejsca na ikony)</label>
+      <label class="chk"><input type="checkbox" id="strip">Pokaż dolny pasek (głośność, multimedia, zegar)</label>
+    </div>
+  </div>
+  <div id="right"><div id="form"></div></div>
+</div>
+<div id="msg"></div>
+<datalist id="dl-app"></datalist>
+<datalist id="dl-shortcut"></datalist>
+<script src="icons.js"></script>
+<script src="layout.js"></script>
+<script src="edit.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "title": "Mac",
+  "port": 8765,
+  "token": "",
+  "strip": true,
+  "iconSize": 1.5,
+  "pages": [
+    {
+      "name": "Apps",
+      "columns": 5,
+      "rows": 2,
+      "buttons": [
+        {"id": "safari", "label": "Safari", "icon": "app", "app": "Safari", "action": {"type": "app", "value": "Safari"}, "hold": {"type": "quit", "value": "Safari"}},
+        {"id": "finder", "label": "Finder", "icon": "app", "app": "Finder", "action": {"type": "app", "value": "Finder"}},
+        {"id": "music", "label": "Music", "icon": "app", "app": "Music", "action": {"type": "app", "value": "Music"}, "hold": {"type": "quit", "value": "Music"}},
+        {"id": "notes", "label": "Notes", "icon": "app", "app": "Notes", "action": {"type": "app", "value": "Notes"}, "hold": {"type": "quit", "value": "Notes"}},
+        {"id": "terminal", "label": "Terminal", "icon": "app", "app": "Terminal", "action": {"type": "app", "value": "Terminal"}},
+        {"id": "wikipedia", "label": "Wikipedia", "icon": "site", "action": {"type": "open", "value": "www.wikipedia.org"}},
+        {"id": "downloads", "label": "Downloads", "icon": "folder", "action": {"type": "open", "value": "~/Downloads"}},
+        {"id": "windows", "label": "Windows", "icon": "window", "accent": true, "action": {"type": "shell", "value": "open -a \"Mission Control\""}}
+      ]
+    },
+    {
+      "name": "System",
+      "columns": 5,
+      "rows": 2,
+      "buttons": [
+        {"id": "screenshot", "label": "Screenshot", "icon": "camera", "action": {"type": "keys", "value": "cmd+shift+3"}},
+        {"id": "spotlight", "label": "Search", "icon": "search", "action": {"type": "keys", "value": "cmd+space"}},
+        {"id": "desktop", "label": "Desktop", "icon": "screen", "action": {"type": "shell", "value": "open -a \"Mission Control\" --args 1"}},
+        {"id": "say", "label": "Say hello", "icon": "chat", "action": {"type": "applescript", "value": "say \"Hello\""}},
+        {"id": "shortcut", "label": "My shortcut", "icon": "bolt", "action": {"type": "shortcut", "value": "My shortcut"}},
+        {"id": "sleepdisp", "label": "Display off", "icon": "power", "action": {"type": "shell", "value": "pmset displaysleepnow"}},
+        {"id": "lock", "label": "Lock", "icon": "lock", "accent": true, "action": {"type": "keys", "value": "ctrl+cmd+q"}}
+      ]
+    }
+  ]
+}
