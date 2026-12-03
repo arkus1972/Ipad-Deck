@@ -1,0 +1,15 @@
+# Local configuration (contains your token and tiles)
+config.json
+config.json.bak*
+
+# Runtime data
+.cache/
+.stage*/
+*.log
+
+# Compiled helper (built by install.sh)
+bin/
+
+__pycache__/
+*.pyc
+.DS_Store
