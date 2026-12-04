@@ -382,6 +382,25 @@ def find_button(cfg, button_id):
     return None
 
 
+def quit_action(button):
+    """Akcja zamknięcia aplikacji kafla (podwójne stuknięcie) albo None, gdy kafel nie dotyczy aplikacji."""
+    hold = button.get("hold") or {}
+    if hold.get("type") == "quit" and hold.get("value"):
+        return hold
+    app = button.get("app")
+    if not app:
+        a = button.get("action") or {}
+        v = (a.get("value") or "").strip()
+        if a.get("type") == "app":
+            app = v
+        elif a.get("type") == "open" and v:
+            # "open" z adresem strony, URL-em lub ścieżką to nie aplikacja
+            target = open_target(v)
+            if "/" not in target and ":" not in target:
+                app = v
+    return {"type": "quit", "value": app} if app else None
+
+
 def run_button(button, hold=False):
     if hold:
         actions = [button.get("hold")]
@@ -488,6 +507,7 @@ class Handler(BaseHTTPRequestHandler):
                     for b in p.get("buttons", []):
                         d = {k: b.get(k) for k in ("id", "label", "icon", "color", "accent", "app", "iconSize", "hideLabel", "iconMono")}
                         d["hold"] = bool(b.get("hold"))
+                        d["quit"] = bool(quit_action(b))
                         d["site"] = site_host(b.get("action"))
                         btns.append(d)
                     pages.append({"name": p.get("name", ""), "columns": p.get("columns", cfg.get("columns", 5)),
@@ -497,7 +517,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "strip": cfg.get("strip", True), "iconSize": cfg.get("iconSize", 1),
                                         "hideNumbers": cfg.get("hideNumbers", False),
                                         "iconMono": cfg.get("iconMono", False),
-                                        "keepAwake": cfg.get("keepAwake", True), "pages": pages})
+                                        "keepAwake": cfg.get("keepAwake", True),
+                                        "doubleTapQuit": cfg.get("doubleTapQuit", True), "pages": pages})
             if path == "/api/state":
                 return self._json(200, get_state(cfg))
             if path == "/api/apps":
@@ -552,6 +573,15 @@ class Handler(BaseHTTPRequestHandler):
             _state_cache["t"] = 0
             self.log_message("%s %s -> %s %s", "hold" if hold else "press", b.get("id"),
                              "OK" if ok else "BŁĄD", out[:200])
+            return self._json(200 if ok else 500, {"ok": ok, "output": out[:500]})
+        if path.startswith("/api/quit/"):
+            b = find_button(cfg, path.split("/", 3)[3])
+            a = quit_action(b) if b else None
+            if not a:
+                return self._json(404, {"ok": False, "error": "Kafel nie dotyczy aplikacji"})
+            ok, out = run_action(a)
+            _state_cache["t"] = 0
+            self.log_message("quit %s -> %s %s", b.get("id"), "OK" if ok else "BŁĄD", out[:200])
             return self._json(200 if ok else 500, {"ok": ok, "output": out[:500]})
         if path == "/api/volume":
             v = max(0, min(100, int(self._body().get("value", 50))))

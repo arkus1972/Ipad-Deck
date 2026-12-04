@@ -13,7 +13,12 @@
 
   try { current = parseInt(localStorage.getItem("deckPage") || "0", 10) || 0; } catch (e) {}
   if (token) $("edit").href = "edit?token=" + token;
-  $("edit").onclick = function (e) { if (arranging) { e.preventDefault(); stopArrange(); } };
+  // Pełny ekran (aplikacja z ekranu początkowego, iOS) przetrwa tylko nawigację z JS - zwykły link otwiera Safari.
+  $("edit").onclick = function (e) {
+    e.preventDefault();
+    if (arranging) stopArrange();
+    else window.location.href = this.href;
+  };
 
   function q(url) { return url + (token ? (url.indexOf("?") < 0 ? "?" : "&") + "token=" + token : ""); }
 
@@ -225,7 +230,7 @@
       if (!active) return;
       active = false;
       c.tile.className = c.base;
-      if (!held && !arranging) press(c.tile, c.base, c.b, false);
+      if (!held && !arranging) tap(c);
     }
     function cancel() { clearTimeout(timer); active = false; c.tile.className = c.base; if (drag) endDrag(); }
     // Palec przesunięty dalej niż TAP_SLOP to przewijanie stron, nie naciśnięcie kafla.
@@ -276,8 +281,37 @@
   }
   if (!isTouch) document.addEventListener("mousemove", function (e) { if (drag) moveDrag({ x: e.clientX, y: e.clientY }); }, false);
 
+  /* Pierwsze stuknięcie działa od razu (otwiera aplikację); drugie w ciągu DOUBLE_TAP_MS na tym samym
+     kaflu aplikacji zamyka ją (jak Cmd+Q). */
+  var DOUBLE_TAP_MS = 350, QUIT_FLASH_MS = 2000;
+  function tap(c) {
+    var now = Date.now();
+    if (cfg.doubleTapQuit !== false && c.b.quit && c.lastTap && now - c.lastTap < DOUBLE_TAP_MS) {
+      c.lastTap = 0;
+      quitApp(c);
+      return;
+    }
+    c.lastTap = now;
+    press(c.tile, c.base, c.b, false);
+  }
+  function quitApp(c) {
+    c.tile.quitAt = Date.now();
+    flash(c.tile, c.base, "quit");
+    var o = tileEls[c.b.id];
+    if (o) { o.led.className = "led"; o.led.style.background = ""; o.led.style.boxShadow = ""; }
+    xhr("POST", "/api/quit/" + encodeURIComponent(c.b.id), null, function (status, data) {
+      if (status === 200 && data && data.ok) { showStatus("Zamknięto „" + (c.b.label || c.b.app || "") + "”"); setTimeout(pollState, 1500); }
+      else {
+        flash(c.tile, c.base, "err");
+        showStatus(status === 0 ? "Brak połączenia z Makiem" : ((data && (data.output || data.error)) || ("Błąd " + status)));
+      }
+    });
+  }
+
   function press(t, base, b, hold) {
     xhr("POST", (hold ? "/api/hold/" : "/api/press/") + encodeURIComponent(b.id), null, function (status, data) {
+      // Odpowiedź na pierwsze stuknięcie przychodzi już po zamknięciu - nie nadpisuj czerwonego błysku.
+      if (Date.now() - (t.quitAt || 0) < QUIT_FLASH_MS) return;
       if (status === 200 && data && data.ok) { flash(t, base, hold ? "held" : "ok"); setTimeout(pollState, 700); }
       else {
         flash(t, base, "err");

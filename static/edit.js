@@ -9,6 +9,15 @@
   } catch (e) { /* tryb prywatny Safari na iOS 9 blokuje localStorage - zostaje token z adresu */ }
   var $ = function (id) { return document.getElementById(id); };
   if (token) $("back").href = "./?token=" + token;
+  // Przezroczysty pasek statusu w trybie pełnoekranowym zasłania górę strony.
+  if (window.navigator.standalone) document.body.style.paddingTop = "20px";
+  // Pełny ekran (aplikacja z ekranu początkowego, iOS) przetrwa tylko nawigację z JS - zwykły link otwiera Safari.
+  $("back").onclick = function (e) {
+    e.preventDefault();
+    if (dirty && !confirm("Masz niezapisane zmiany. Wrócić do panelu bez zapisu?")) return;
+    dirty = false;
+    window.location.href = this.href;
+  };
 
   var TYPES = [
     ["app", "Otwórz aplikację", "Nazwa aplikacji, np. Safari."],
@@ -27,6 +36,7 @@
   function xhr(method, url, body, cb) {
     var r = new XMLHttpRequest();
     r.open(method, q(url), true);
+    r.timeout = 20000;  // bez limitu zawieszone połączenie (np. iPad wybudzony ze snu) nigdy nie kończy zapisu
     r.setRequestHeader("Content-Type", "application/json");
     r.onreadystatechange = function () {
       if (r.readyState !== 4) return;
@@ -35,10 +45,18 @@
     };
     r.send(body ? JSON.stringify(body) : null);
   }
+  // Błąd zostaje dłużej, żeby dało się go przeczytać; dotknięcie komunikatu go chowa.
+  var MSG_MS = 2500, MSG_ERR_MS = 10000;
   function msg(t, bad) {
     var m = $("msg"); m.innerHTML = ""; m.appendChild(document.createTextNode(t));
     m.style.color = bad ? "#ff6b61" : "#4cd964"; m.style.display = "block";
-    clearTimeout(msg.t); msg.t = setTimeout(function () { m.style.display = "none"; }, 2500);
+    m.onclick = function () { m.style.display = "none"; };
+    clearTimeout(msg.t); msg.t = setTimeout(function () { m.style.display = "none"; }, bad ? MSG_ERR_MS : MSG_MS);
+  }
+  function saveError(s, d) {
+    if (s === 0) return "Nie udało się zapisać: brak połączenia z Makiem (serwer nie odpowiada).";
+    if (s === 401) return "Nie udało się zapisać (401): brak lub zły token. Otwórz panel adresem z ?token=… i wejdź do edytora jeszcze raz.";
+    return "Nie udało się zapisać (" + s + "): " + ((d && (d.error || d.output)) || "nieznany błąd serwera");
   }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
   function touch() { dirty = true; $("save").innerHTML = "Zapisz *"; }
@@ -100,6 +118,7 @@
     $("strip").checked = cfg.strip !== false;
     $("hidenum").checked = !!cfg.hideNumbers;
     $("keepawake").checked = cfg.keepAwake !== false;
+    $("dtquit").checked = cfg.doubleTapQuit !== false;
     showSizes();
   }
 
@@ -134,6 +153,11 @@
     $("psize").value = pct(p || g);
     $("psize-v").innerHTML = p ? pct(p) + "%" : "domyślny (" + pct(g) + "%)";
     $("psize-def").checked = !p;
+    var cap = pct(DeckLayout.maxVisibleScale(DeckLayout.grid(PANEL_W, PANEL_H, cfg.strip !== false, P()), cfg));
+    var cs = $("size-cap"); cs.innerHTML = "";
+    cs.appendChild(document.createTextNode("Przy układzie tej strony ikona z napisem rośnie najwyżej do ok. " + cap +
+      "% - powyżej nic się już nie zmieni (ukrycie napisu lub numerów daje więcej miejsca)." +
+      (p ? " Ta strona ma własny rozmiar, więc suwak „wszystkie strony” jej nie zmienia." : "")));
     $("gmono").checked = !!cfg.iconMono;
     $("pmono").value = monoVal(P().iconMono);
   }
@@ -376,7 +400,7 @@
 
   /* ---------- strony ---------- */
   $("pname").oninput = function () { P().name = this.value; touch(); renderTabs(); };
-  $("pcols").onchange = function () { var p = this.value.split("x"); P().columns = +p[0]; P().rows = +p[1]; touch(); renderPreview(); };
+  $("pcols").onchange = function () { var p = this.value.split("x"); P().columns = +p[0]; P().rows = +p[1]; touch(); showSizes(); renderPreview(); };
   $("padd").onclick = function () { cfg.pages.push({ name: "Strona " + (cfg.pages.length + 1), columns: 5, rows: 2, buttons: [] }); page = cfg.pages.length - 1; sel = -1; touch(); renderAll(); };
   $("pdel").onclick = function () {
     if (cfg.pages.length < 2) return msg("Musi zostać co najmniej jedna strona", true);
@@ -385,7 +409,11 @@
   };
   $("pleft").onclick = function () { if (page > 0) { var t = cfg.pages[page]; cfg.pages[page] = cfg.pages[page - 1]; cfg.pages[page - 1] = t; page--; touch(); renderAll(); } };
   $("pright").onclick = function () { if (page < cfg.pages.length - 1) { var t = cfg.pages[page]; cfg.pages[page] = cfg.pages[page + 1]; cfg.pages[page + 1] = t; page++; touch(); renderAll(); } };
-  $("strip").onchange = function () { cfg.strip = this.checked; touch(); renderPreview(); };
+  $("strip").onchange = function () { cfg.strip = this.checked; touch(); showSizes(); renderPreview(); };
+  $("dtquit").onchange = function () {
+    if (this.checked) delete cfg.doubleTapQuit; else cfg.doubleTapQuit = false;
+    touch();
+  };
   $("keepawake").onchange = function () {
     if (this.checked) delete cfg.keepAwake; else cfg.keepAwake = false;
     touch();
@@ -397,25 +425,30 @@
   $("pmono").onchange = function () { setMono(P(), this.value); touch(); renderPreview(); };
   $("hidenum").onchange = function () {
     if (this.checked) cfg.hideNumbers = true; else delete cfg.hideNumbers;
-    touch(); renderPreview();
+    touch(); showSizes(); renderPreview();
   };
   window.addEventListener("resize", function () { if (cfg) fitPreview(); }, false);
+  // showSizes() po każdej zmianie: opisy suwaków i „Domyślny” muszą odpowiadać temu, co trafi do zapisu.
   $("gsize").oninput = $("gsize").onchange = function () {
     cfg.iconSize = +this.value / 100;
     if (cfg.iconSize === 1) delete cfg.iconSize;
-    touch(); renderPreview();
+    touch(); showSizes(); renderPreview();
   };
-  $("psize").oninput = $("psize").onchange = function () { P().iconSize = +this.value / 100; touch(); renderPreview(); };
+  $("psize").oninput = $("psize").onchange = function () { P().iconSize = +this.value / 100; touch(); showSizes(); renderPreview(); };
   $("psize-def").onchange = function () {
     if (this.checked) delete P().iconSize; else P().iconSize = parseFloat(cfg.iconSize) || 1;
-    touch(); renderPreview();
+    touch(); showSizes(); renderPreview();
   };
 
   $("save").onclick = function () {
     for (var i = 0; i < cfg.pages.length; i++) for (var j = 0; j < cfg.pages[i].buttons.length; j++) delete cfg.pages[i].buttons[j]._autoLabel;
+    var btn = $("save");
+    if (btn.disabled) return;
+    btn.disabled = true; btn.innerHTML = "Zapisuję…";
     xhr("POST", "/api/config", cfg, function (s, d) {
-      if (s === 200 && d && d.ok) { dirty = false; $("save").innerHTML = "Zapisz"; msg("Zapisano. Panel odświeży się sam."); }
-      else msg("Nie udało się zapisać (" + s + ")", true);
+      btn.disabled = false;
+      if (s === 200 && d && d.ok) { dirty = false; btn.innerHTML = "Zapisz"; msg("Zapisano. Panel odświeży się sam."); }
+      else { btn.innerHTML = dirty ? "Zapisz *" : "Zapisz"; msg(saveError(s, d), true); }
     });
   };
   window.onbeforeunload = function () { if (dirty) return "Masz niezapisane zmiany."; };

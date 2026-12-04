@@ -25,6 +25,7 @@ body { padding-top: 20px; box-sizing: border-box; }
 .tile.down { -webkit-transform: scale(.95); transform: scale(.95); }
 .tile.ok { box-shadow: inset 0 0 0 2px #4cd964, 0 0 18px rgba(76,217,100,.35); }
 .tile.err { box-shadow: inset 0 0 0 2px #ff3b30, 0 0 18px rgba(255,59,48,.35); }
+.tile.quit { background: #3a1210; box-shadow: inset 0 0 0 2px #ff3b30, 0 0 24px rgba(255,59,48,.55); }
 .tile.held { box-shadow: inset 0 0 0 2px #2f9bff, 0 0 18px rgba(47,155,255,.4); }
 
 /* dolny pasek */

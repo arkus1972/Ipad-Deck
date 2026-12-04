@@ -2,7 +2,11 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Deck">
 <title>Deck – edytor</title>
 <link rel="stylesheet" href="tile.css">
 <style>
@@ -81,12 +85,13 @@ input[type=range] { width: 100%; margin: 6px 0 0; }
       <label class="chk"><input type="checkbox" id="psize-def">Domyślny (jak dla wszystkich stron)</label>
       <span class="cap">Rozmiar ikon (wszystkie strony): <span id="gsize-v"></span></span>
       <input type="range" id="gsize" min="60" max="400" step="5">
-      <div class="hint">Ikona nigdy nie wyjdzie poza kafel: przy dużych wartościach ogranicza ją rozmiar kafla.</div>
+      <div class="hint" id="size-cap"></div>
       <span class="cap">Ikony na tej stronie:</span>
       <select id="pmono"><option value="">Domyślnie (jak wszystkie strony)</option><option value="0">Kolorowe</option><option value="1">Czarno-białe</option></select>
       <label class="chk"><input type="checkbox" id="gmono">Ikony czarno-białe (wszystkie strony)</label>
       <label class="chk"><input type="checkbox" id="hidenum">Ukryj numery kafli (więcej miejsca na ikony)</label>
       <label class="chk"><input type="checkbox" id="strip">Pokaż dolny pasek (głośność, multimedia, zegar)</label>
+      <label class="chk"><input type="checkbox" id="dtquit">Podwójne stuknięcie zamyka aplikację</label>
       <label class="chk"><input type="checkbox" id="keepawake">Nie usypiaj iPada, gdy Mac działa</label>
       <div class="hint">Po wyłączeniu Maca ekran panelu robi się czarny i iPad blokuje się sam (Ustawienia → Ogólne → Autoblokada).</div>
     </div>

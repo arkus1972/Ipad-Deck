@@ -20,6 +20,7 @@ JavaScript, so it works in old Safari versions with no build step.
   black-and-white icons (all pages, one page or one tile)
 - Keeps the iPad awake while the Mac answers; when the Mac is shut down the panel goes black
   and the iPad locks itself after its Auto-Lock time (option in the editor, on by default)
+- Double-tap an app tile to quit the app, like Cmd+Q (option in the editor)
 
 ## Requirements
 

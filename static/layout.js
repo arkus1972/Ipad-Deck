@@ -77,6 +77,14 @@ var DeckLayout = (function () {
   }
   function numText(i) { return (i < 9 ? "0" : "") + (i + 1); }
 
+  /* Największa skala ikony, która na tej siatce jeszcze coś zmienia (kafel z numerem i napisem) -
+     powyżej iconBox i tak przycina ikonę do rozmiaru kafla. */
+  function maxVisibleScale(g, cfg) {
+    var tw = g.cw - 2 * CELL_PAD, th = g.ch - 2 * CELL_PAD;
+    var topMin = cfg.hideNumbers ? EDGE : NUM_BOTTOM + GAP;
+    return Math.min(MAX_SCALE, Math.min(tw - 2 * EDGE, th - topMin - LABEL_TOP - GAP) / ICON_BASE);
+  }
+
   /* Buduje kafel w komórce: numer, dioda, ikona, napis. url(ścieżka) dokleja token. */
   function buildTile(cell, b, idx, g, cfg, page, url) {
     var base = "tile" + (b.accent ? " accent" : "");
@@ -100,5 +108,5 @@ var DeckLayout = (function () {
     return { tile: t, base: base, num: num, led: led };
   }
 
-  return { grid: grid, cellPos: cellPos, buildTile: buildTile, numText: numText, MAX_SCALE: MAX_SCALE };
+  return { grid: grid, cellPos: cellPos, buildTile: buildTile, numText: numText, maxVisibleScale: maxVisibleScale, MAX_SCALE: MAX_SCALE };
 })();
