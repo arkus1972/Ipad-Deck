@@ -89,3 +89,5 @@ body { padding-top: 20px; box-sizing: border-box; }
 /* Mac nie odpowiada: czarny ekran, żeby iPad sam się zablokował (Autoblokada) */
 #sleep { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 100; }
 #sleep span { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; color: #141414; font: 500 11px Menlo, monospace; letter-spacing: 2px; }
+/* Wideo keep-awake: musi być w układzie (nie display:none), inaczej iOS go nie odtwarza. */
+#awake { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }

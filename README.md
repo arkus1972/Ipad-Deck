@@ -73,7 +73,8 @@ aplikacje i strony, sterują muzyką i głośnością, przełączają wyjście d
 Instalacja: `./install.sh`, a potem na iPadzie otwórz w Safari wypisany adres z tokenem i dodaj go do ekranu
 początkowego. Edytor kafli jest pod `/edit`. Kafle z klawiszami wymagają uprawnienia w
 Ustawienia systemowe → Prywatność i ochrona → Ułatwienia dostępu (dodaj Pythona).
-Panel nie pozwala iPadowi zasnąć, dopóki Mac odpowiada. Po wyłączeniu Maca ekran robi się czarny,
+Panel nie pozwala iPadowi zasnąć, dopóki Mac odpowiada (ukryte, wyciszone wideo `static/keepawake.mp4`,
+uruchamiane pierwszym dotknięciem panelu; plik generuje `tools/make-keepawake-video.swift`). Po wyłączeniu Maca ekran robi się czarny,
 a iPad blokuje się sam po czasie z Ustawienia → Ogólne → Autoblokada (opcja w edytorze, domyślnie włączona).
 Używaj tylko w sieci domowej i nie przekierowuj portu 8765 na routerze.
 

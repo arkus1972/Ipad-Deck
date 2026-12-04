@@ -424,6 +424,7 @@ def run_button(button, hold=False):
 # iPad sprawdza przy każdym wczytaniu (304, gdy bez zmian), więc wdrożenie od razu dociera.
 ICON_CACHE = "public, max-age=604800"
 STATIC_CACHE = "no-cache"
+MEDIA_CACHE = "max-age=604800"  # keepawake.mp4 się nie zmienia; bez ponownych pytań przy każdym starcie
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -467,7 +468,33 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("If-None-Match") == etag:
             return self._send(304, b"", ctype, cache, extra)
         with open(full, "rb") as f:
-            return self._send(200, f.read(), ctype, cache, extra)
+            data = f.read()
+        if ctype.startswith("video/"):
+            # Safari na iOS odtwarza wideo tylko z serwera obsługującego Range (pyta najpierw o bytes=0-1).
+            extra["Accept-Ranges"] = "bytes"
+            part = self._byte_range(len(data))
+            if part == "invalid":
+                extra["Content-Range"] = "bytes */%d" % len(data)
+                return self._send(416, b"", ctype, cache, extra)
+            if part:
+                start, end = part
+                extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, len(data))
+                return self._send(206, data[start:end + 1], ctype, cache, extra)
+        return self._send(200, data, ctype, cache, extra)
+
+    def _byte_range(self, size):
+        """Pojedynczy zakres z nagłówka Range: (start, end), None gdy brak/nieobsługiwany, "invalid" gdy poza plikiem."""
+        m = re.match(r"^bytes=(\d*)-(\d*)$", (self.headers.get("Range") or "").strip())
+        if not m or not (m.group(1) or m.group(2)):
+            return None
+        if m.group(1):
+            start = int(m.group(1))
+            end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+        else:
+            start, end = max(size - int(m.group(2)), 0), size - 1
+        if start >= size or start > end:
+            return "invalid"
+        return start, end
 
     def _json(self, code, obj):
         self._send(code, json.dumps(obj, ensure_ascii=False))
@@ -555,12 +582,15 @@ class Handler(BaseHTTPRequestHandler):
             ext = name.rsplit(".", 1)[-1]
             ctype = {"html": "text/html; charset=utf-8", "js": "application/javascript; charset=utf-8",
                      "css": "text/css; charset=utf-8", "png": "image/png", "svg": "image/svg+xml",
-                     "json": "application/json"}.get(ext, "application/octet-stream")
-            return self._send_file(full, ctype, STATIC_CACHE)
+                     "json": "application/json", "mp4": "video/mp4"}.get(ext, "application/octet-stream")
+            return self._send_file(full, ctype, MEDIA_CACHE if ext == "mp4" else STATIC_CACHE)
         self._send(404, "Not found", "text/plain")
 
     def do_POST(self):
         path = urlparse(self.path).path
+        # Treść czytamy zawsze: nieprzeczytane "{}" zostałoby w połączeniu keep-alive i zepsuło
+        # następne żądanie iPada ("{}GET /api/state" -> 501).
+        body = self._body()
         cfg = load_config()
         if not self._authorized(cfg):
             return self._json(401, {"ok": False, "error": "Zły token"})
@@ -584,7 +614,7 @@ class Handler(BaseHTTPRequestHandler):
             self.log_message("quit %s -> %s %s", b.get("id"), "OK" if ok else "BŁĄD", out[:200])
             return self._json(200 if ok else 500, {"ok": ok, "output": out[:500]})
         if path == "/api/volume":
-            v = max(0, min(100, int(self._body().get("value", 50))))
+            v = max(0, min(100, int(body.get("value", 50))))
             ok, out = run_action({"type": "volume", "value": str(v)})
             _state_cache["t"] = 0
             return self._json(200 if ok else 500, {"ok": ok, "output": out})
@@ -595,7 +625,7 @@ class Handler(BaseHTTPRequestHandler):
             ok, out = run_action({"type": "media", "value": name})
             return self._json(200 if ok else 500, {"ok": ok, "output": out})
         if path == "/api/output":
-            want = self._body().get("uid") or ""
+            want = body.get("uid") or ""
             if not isinstance(want, str) or not want:
                 return self._json(400, {"ok": False, "error": "Brak urządzenia"})
             ok, out = run_action({"type": "output", "value": want})
@@ -608,7 +638,6 @@ class Handler(BaseHTTPRequestHandler):
             _state_cache["t"] = 0
             return self._json(200 if ok else 500, {"ok": ok, "output": out})
         if path == "/api/remove":
-            body = self._body()
             try:
                 page = cfg["pages"][int(body.get("page", 0))]
             except (IndexError, ValueError, KeyError):
@@ -622,7 +651,6 @@ class Handler(BaseHTTPRequestHandler):
             _state_cache["t"] = 0
             return self._json(200, {"ok": True})
         if path == "/api/order":
-            body = self._body()
             try:
                 page = cfg["pages"][int(body.get("page", 0))]
             except (IndexError, ValueError, KeyError):
@@ -636,7 +664,7 @@ class Handler(BaseHTTPRequestHandler):
             _state_cache["t"] = 0
             return self._json(200, {"ok": True})
         if path == "/api/config":
-            new = self._body()
+            new = body
             if not isinstance(new.get("pages"), list):
                 return self._json(400, {"ok": False, "error": "Zły format"})
             new["token"] = cfg.get("token", "")  # tokenu nie da się zmienić z edytora

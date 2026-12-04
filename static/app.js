@@ -22,17 +22,13 @@
 
   function q(url) { return url + (token ? (url.indexOf("?") < 0 ? "?" : "&") + "token=" + token : ""); }
 
-  var inflight = 0;  // otwarte żądania - keep-awake (window.stop) nie może ich przerwać
-
   function xhr(method, url, body, cb, timeoutMs) {
     var r = new XMLHttpRequest();
     r.open(method, q(url), true);
     r.timeout = timeoutMs || 35000;
     r.setRequestHeader("Content-Type", "application/json");
-    inflight++;
     r.onreadystatechange = function () {
       if (r.readyState !== 4) return;
-      inflight--;
       var data = null;
       try { data = JSON.parse(r.responseText); } catch (e) {}
       if (cb) cb(r.status, data);
@@ -536,6 +532,7 @@
     offline = on;
     sleepEl.style.display = on ? "block" : "none";
     if (on) closeOutMenu();
+    updateAwake();
   }
   // Dotknięcie czarnego ekranu = spróbuj połączyć się od razu.
   sleepEl.addEventListener(isTouch ? "touchstart" : "mousedown", function (e) {
@@ -545,20 +542,28 @@
   }, false);
 
   /* ---------- keep-awake (iOS < 10, jak NoSleep.js) ----------
-     Rozpoczęta i od razu przerwana nawigacja na ten sam adres zeruje licznik Autoblokady bez przeładowania.
-     Tylko gdy Mac odpowiada i nic nie jest w toku: window.stop() przerwałby otwarte żądania i ładowane ikony. */
-  var KEEP_AWAKE_MS = 15000, RENDER_SETTLE_MS = 5000, lastRender = 0;
-  function keepAwake() {
-    if (!cfg || cfg.keepAwake === false || offline || !state.ok || document.hidden) return;
-    if (inflight || arranging || drag || dragging || Date.now() - lastRender < RENDER_SETTLE_MS) return;
-    window.location.href = window.location.href.split("#")[0];
-    setTimeout(function () { window.stop(); }, 0);
+     Odtwarzane wideo z ścieżką audio blokuje Autoblokadę. Bez atrybutu loop (WebKit nie blokuje uśpienia
+     dla zapętlonych mediów) - zamiast tego cofanie na początek. iOS 9 wymaga gestu przy pierwszym play(),
+     potem play() działa też z kodu. Gdy Mac milczy - pauza, żeby iPad mógł się uśpić. */
+  var awakeVideo = $("awake"), AWAKE_REWIND_AT = 1.5;
+  awakeVideo.muted = true;
+  function wantAwake() { return !!cfg && cfg.keepAwake !== false && !offline && !document.hidden; }
+  function updateAwake() {
+    if (!wantAwake()) { if (!awakeVideo.paused) awakeVideo.pause(); return; }
+    if (!awakeVideo.paused) return;
+    var p = awakeVideo.play();
+    if (p && p.catch) p.catch(function () { /* brak gestu - ponowi następne dotknięcie */ });
   }
+  awakeVideo.addEventListener("timeupdate", function () {
+    if (awakeVideo.currentTime > AWAKE_REWIND_AT) awakeVideo.currentTime = 0;
+  }, false);
+  awakeVideo.addEventListener("ended", function () { awakeVideo.currentTime = 0; updateAwake(); }, false);
+  // Faza capture: działa przy każdym dotknięciu panelu, także gdy kafel zatrzymuje propagację.
+  document.addEventListener(isTouch ? "touchend" : "click", updateAwake, true);
 
   /* ---------- start ---------- */
   function render() {
     if (current >= pages.length) current = 0;
-    lastRender = Date.now();
     renderTabs();
     renderGrid();
     renderStrip();
@@ -577,6 +582,7 @@
       document.title = data.title || "Deck";
       pages = data.pages || [];
       render();
+      updateAwake();
       pollState();
     });
   }
@@ -584,9 +590,8 @@
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, false);
   window.addEventListener("resize", function () { setTimeout(function () { if (cfg) render(); }, 200); }, false);
   window.addEventListener("orientationchange", function () { setTimeout(function () { if (cfg) render(); }, 300); }, false);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && !arranging) load(); }, false);
+  document.addEventListener("visibilitychange", function () { updateAwake(); if (!document.hidden && !arranging) load(); }, false);
   setInterval(tick, 10000);
-  setInterval(keepAwake, KEEP_AWAKE_MS);
   tick();
   load();
   pollLoop();
