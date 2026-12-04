@@ -99,6 +99,7 @@
     }
     $("strip").checked = cfg.strip !== false;
     $("hidenum").checked = !!cfg.hideNumbers;
+    $("keepawake").checked = cfg.keepAwake !== false;
     showSizes();
   }
 
@@ -385,6 +386,10 @@
   $("pleft").onclick = function () { if (page > 0) { var t = cfg.pages[page]; cfg.pages[page] = cfg.pages[page - 1]; cfg.pages[page - 1] = t; page--; touch(); renderAll(); } };
   $("pright").onclick = function () { if (page < cfg.pages.length - 1) { var t = cfg.pages[page]; cfg.pages[page] = cfg.pages[page + 1]; cfg.pages[page + 1] = t; page++; touch(); renderAll(); } };
   $("strip").onchange = function () { cfg.strip = this.checked; touch(); renderPreview(); };
+  $("keepawake").onchange = function () {
+    if (this.checked) delete cfg.keepAwake; else cfg.keepAwake = false;
+    touch();
+  };
   $("gmono").onchange = function () {
     if (this.checked) cfg.iconMono = true; else delete cfg.iconMono;
     touch(); renderPreview();

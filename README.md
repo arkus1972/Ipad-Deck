@@ -18,6 +18,8 @@ JavaScript, so it works in old Safari versions with no build step.
 - Rearrange tiles by holding one and dragging it; remove with ×
 - Editor at `/edit` with a 1:1 preview of the iPad screen: layouts, icon size, labels,
   black-and-white icons (all pages, one page or one tile)
+- Keeps the iPad awake while the Mac answers; when the Mac is shut down the panel goes black
+  and the iPad locks itself after its Auto-Lock time (option in the editor, on by default)
 
 ## Requirements
 
@@ -70,6 +72,8 @@ aplikacje i strony, sterują muzyką i głośnością, przełączają wyjście d
 Instalacja: `./install.sh`, a potem na iPadzie otwórz w Safari wypisany adres z tokenem i dodaj go do ekranu
 początkowego. Edytor kafli jest pod `/edit`. Kafle z klawiszami wymagają uprawnienia w
 Ustawienia systemowe → Prywatność i ochrona → Ułatwienia dostępu (dodaj Pythona).
+Panel nie pozwala iPadowi zasnąć, dopóki Mac odpowiada. Po wyłączeniu Maca ekran robi się czarny,
+a iPad blokuje się sam po czasie z Ustawienia → Ogólne → Autoblokada (opcja w edytorze, domyślnie włączona).
 Używaj tylko w sieci domowej i nie przekierowuj portu 8765 na routerze.
 
 ## License

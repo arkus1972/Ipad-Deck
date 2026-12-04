@@ -17,13 +17,17 @@
 
   function q(url) { return url + (token ? (url.indexOf("?") < 0 ? "?" : "&") + "token=" + token : ""); }
 
-  function xhr(method, url, body, cb) {
+  var inflight = 0;  // otwarte żądania - keep-awake (window.stop) nie może ich przerwać
+
+  function xhr(method, url, body, cb, timeoutMs) {
     var r = new XMLHttpRequest();
     r.open(method, q(url), true);
-    r.timeout = 35000;
+    r.timeout = timeoutMs || 35000;
     r.setRequestHeader("Content-Type", "application/json");
+    inflight++;
     r.onreadystatechange = function () {
       if (r.readyState !== 4) return;
+      inflight--;
       var data = null;
       try { data = JSON.parse(r.responseText); } catch (e) {}
       if (cb) cb(r.status, data);
@@ -463,20 +467,64 @@
     renderOutBtn();
   }
 
+  // Wyłączony Mac nie odrzuca połączeń, tylko milczy - bez krótkiego limitu każde zapytanie wisiałoby 35 s.
+  var POLL_MS = 2500, POLL_OFFLINE_MS = 10000, POLL_TIMEOUT_MS = 4000, OFFLINE_AFTER = 3;
+  var pollBusy = false, pollFails = 0, offline = false, pollTimer;
+
   function pollState() {
+    if (pollBusy) return;
+    pollBusy = true;
     xhr("GET", "/api/state", null, function (status, data) {
+      pollBusy = false;
       if (status === 200 && data) {
+        pollFails = 0;
+        setOffline(false);
         if (!arranging && state.rev && data.rev && data.rev !== state.rev) { state = data; state.ok = true; load(); return; }
         state = data; state.ok = true;
       }
-      else { state.ok = false; }
+      else {
+        state.ok = false;
+        if (++pollFails >= OFFLINE_AFTER) setOffline(true);
+      }
       applyState();
-    });
+    }, POLL_TIMEOUT_MS);
+  }
+
+  function pollLoop() {
+    pollState();
+    pollTimer = setTimeout(pollLoop, offline ? POLL_OFFLINE_MS : POLL_MS);
+  }
+
+  /* ---------- Mac wyłączony: czarny ekran, iPad usypia się sam ---------- */
+  var sleepEl = $("sleep");
+  function setOffline(on) {
+    if (on === offline) return;
+    offline = on;
+    sleepEl.style.display = on ? "block" : "none";
+    if (on) closeOutMenu();
+  }
+  // Dotknięcie czarnego ekranu = spróbuj połączyć się od razu.
+  sleepEl.addEventListener(isTouch ? "touchstart" : "mousedown", function (e) {
+    e.preventDefault();
+    clearTimeout(pollTimer);
+    pollLoop();
+  }, false);
+
+  /* ---------- keep-awake (iOS < 10, jak NoSleep.js) ----------
+     Rozpoczęta i od razu przerwana nawigacja na ten sam adres zeruje licznik Autoblokady bez przeładowania.
+     Tylko gdy Mac odpowiada i nic nie jest w toku: window.stop() przerwałby otwarte żądania i ładowane ikony. */
+  var KEEP_AWAKE_MS = 15000, RENDER_SETTLE_MS = 5000, lastRender = 0;
+  function keepAwake() {
+    if (!cfg || cfg.keepAwake === false || offline || !state.ok || document.hidden) return;
+    if (inflight || arranging || drag || dragging || Date.now() - lastRender < RENDER_SETTLE_MS) return;
+    window.location.href = window.location.href.split("#")[0];
+    setTimeout(function () { window.stop(); }, 0);
   }
 
   /* ---------- start ---------- */
   function render() {
     if (current >= pages.length) current = 0;
+    lastRender = Date.now();
     renderTabs();
     renderGrid();
     renderStrip();
@@ -504,7 +552,8 @@
   window.addEventListener("orientationchange", function () { setTimeout(function () { if (cfg) render(); }, 300); }, false);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !arranging) load(); }, false);
   setInterval(tick, 10000);
-  setInterval(pollState, 2500);
+  setInterval(keepAwake, KEEP_AWAKE_MS);
   tick();
   load();
+  pollLoop();
 })();

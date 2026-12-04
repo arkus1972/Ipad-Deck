@@ -496,7 +496,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"title": cfg.get("title", "Deck"), "theme": cfg.get("theme", ""),
                                         "strip": cfg.get("strip", True), "iconSize": cfg.get("iconSize", 1),
                                         "hideNumbers": cfg.get("hideNumbers", False),
-                                        "iconMono": cfg.get("iconMono", False), "pages": pages})
+                                        "iconMono": cfg.get("iconMono", False),
+                                        "keepAwake": cfg.get("keepAwake", True), "pages": pages})
             if path == "/api/state":
                 return self._json(200, get_state(cfg))
             if path == "/api/apps":

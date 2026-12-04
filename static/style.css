@@ -85,3 +85,6 @@ body { padding-top: 20px; box-sizing: border-box; }
 .outmenu .ci .ico { position: absolute; left: 8px; top: 8px; width: 18px; height: 18px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .outmenu .cur .ci { background: #2f9bff; }
 .outmenu .empty { padding: 8px; font-size: 13px; color: #6d6e72; }
+/* Mac nie odpowiada: czarny ekran, żeby iPad sam się zablokował (Autoblokada) */
+#sleep { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 100; }
+#sleep span { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; color: #141414; font: 500 11px Menlo, monospace; letter-spacing: 2px; }
