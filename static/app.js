@@ -12,6 +12,9 @@
   var isTouch = "ontouchstart" in window;
 
   try { current = parseInt(localStorage.getItem("deckPage") || "0", 10) || 0; } catch (e) {}
+  // Po przełączeniu na inny adres Maca (patrz niżej) strona przychodzi z ?page=, a localStorage nowego adresu jest pusty.
+  var urlPage = (location.search.match(/[?&]page=(\d+)/) || [])[1];
+  if (urlPage) current = parseInt(urlPage, 10) || 0;
   if (token) $("edit").href = "edit?token=" + token;
   // Pełny ekran (aplikacja z ekranu początkowego, iOS) przetrwa tylko nawigację z JS - zwykły link otwiera Safari.
   $("edit").onclick = function (e) {
@@ -514,7 +517,11 @@
       }
       else {
         state.ok = false;
-        if (++pollFails >= OFFLINE_AFTER) setOffline(true);
+        // Status 0 = brak odpowiedzi (sieć/limit czasu); 401 itp. znaczy, że Mac jest pod tym adresem.
+        if (++pollFails >= OFFLINE_AFTER) {
+          if (status === 0) tryOtherAddress(function () { setOffline(true); });
+          else setOffline(true);
+        }
       }
       applyState();
     }, POLL_TIMEOUT_MS);
@@ -523,6 +530,63 @@
   function pollLoop() {
     pollState();
     pollTimer = setTimeout(pollLoop, offline ? POLL_OFFLINE_MS : POLL_MS);
+  }
+
+  /* ---------- zapasowe adresy Maca (Wi-Fi / Ethernet / nazwa .local) ----------
+     Serwer podaje swoje adresy w /api/config; pamiętamy je (także dawne), a gdy bieżący milknie,
+     sprawdzamy pozostałe obrazkiem /ping.gif (nie wymaga tokenu) i przechodzimy na pierwszy żywy. */
+  var PROBE_TIMEOUT_MS = 2000, SWITCH_GUARD_MS = 30000, MAX_ADDRS = 8;
+  var switchedAt = parseInt((location.search.match(/[?&]sw=(\d+)/) || [])[1] || "0", 10) || 0;
+  var probing = false;
+  function knownAddrs() {
+    try {
+      var list = JSON.parse(localStorage.getItem("deckAddrs") || "[]");
+      return list instanceof Array ? list : [];
+    } catch (e) { return []; }
+  }
+  function rememberAddrs(more) {
+    if (!(more instanceof Array)) return;
+    var list = knownAddrs(), i;
+    for (i = 0; i < more.length; i++) {
+      if (typeof more[i] === "string" && /^[A-Za-z0-9.\-]+$/.test(more[i]) && list.indexOf(more[i]) < 0) list.unshift(more[i]);
+    }
+    try { localStorage.setItem("deckAddrs", JSON.stringify(list.slice(0, MAX_ADDRS))); } catch (e) {}
+  }
+  rememberAddrs(decodeURIComponent((location.search.match(/[?&]addrs=([^&]+)/) || [])[1] || "").split(","));
+
+  function probeAddr(host, cb) {
+    var img = new Image(), done = false;
+    function finish(ok) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      img.onload = img.onerror = null;
+      cb(ok);
+    }
+    var t = setTimeout(function () { finish(false); }, PROBE_TIMEOUT_MS);
+    img.onload = function () { finish(true); };
+    img.onerror = function () { finish(false); };
+    img.src = "http://" + host + ":" + (location.port || "80") + "/ping.gif?_=" + new Date().getTime();
+  }
+
+  // Wywołuje none(), gdy żaden inny adres nie odpowiada; w przeciwnym razie przeładowuje stronę na nowy adres.
+  function tryOtherAddress(none) {
+    if (probing) return;
+    if (new Date().getTime() - switchedAt < SWITCH_GUARD_MS) return none();
+    var list = knownAddrs(), i = 0;
+    probing = true;
+    function next() {
+      while (i < list.length && list[i] === location.hostname) i++;
+      if (i >= list.length) { probing = false; return none(); }
+      var host = list[i++];
+      probeAddr(host, function (ok) {
+        if (!ok) return next();
+        var url = "http://" + host + ":" + (location.port || "80") + "/?token=" + encodeURIComponent(token) +
+          "&page=" + current + "&sw=" + new Date().getTime() + "&addrs=" + encodeURIComponent(list.join(","));
+        window.location.href = url;
+      });
+    }
+    next();
   }
 
   /* ---------- Mac wyłączony: czarny ekran, iPad usypia się sam ---------- */
@@ -578,6 +642,7 @@
         return;
       }
       cfg = data;
+      rememberAddrs(data.addresses);
       cfg.strip = data.strip !== false;
       document.title = data.title || "Deck";
       pages = data.pages || [];

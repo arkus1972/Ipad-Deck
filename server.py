@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs
@@ -135,6 +136,52 @@ def list_outputs():
         return json.loads(p.stdout) if p.returncode == 0 else []
     except (subprocess.TimeoutExpired, ValueError, OSError):
         return []
+
+
+# Adresy Maca w LAN: panel przełącza się na inny, gdy bieżący przestanie odpowiadać
+# (np. Mac przeszedł z Wi-Fi na Ethernet). Pomijamy loopback, link-local i interfejsy wirtualne.
+SKIP_IFACES = ("lo", "bridge", "utun", "awdl", "llw", "anpi", "gif", "stf", "ap")
+ADDR_TTL = 30
+_addr_cache = {"t": 0, "data": []}
+# 1x1 przezroczysty GIF - sonda dostępności (bez tokenu, nic nie ujawnia).
+PING_GIF = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+
+
+def parse_ifconfig(text):
+    """Zwraca adresy IPv4 z wyjścia ifconfig, bez interfejsów z SKIP_IFACES i bez 127.x / 169.254.x."""
+    out, iface = [], ""
+    for line in text.splitlines():
+        if line and not line[0].isspace():
+            iface = line.split(":", 1)[0]
+            continue
+        m = re.match(r"\s+inet (\d+\.\d+\.\d+\.\d+)", line)
+        if not m or iface.startswith(SKIP_IFACES):
+            continue
+        ip = m.group(1)
+        if ip.startswith(("127.", "169.254.")) or ip in out:
+            continue
+        out.append(ip)
+    return out
+
+
+def lan_addresses():
+    now = time.time()
+    if now - _addr_cache["t"] < ADDR_TTL:
+        return _addr_cache["data"]
+    addrs = []
+    try:
+        addrs = parse_ifconfig(subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True, timeout=3).stdout)
+    except (OSError, subprocess.SubprocessError) as e:
+        sys.stderr.write("ifconfig: %s\n" % e)
+    try:
+        name = subprocess.run(["/usr/sbin/scutil", "--get", "LocalHostName"], capture_output=True,
+                              text=True, timeout=3).stdout.strip()
+        if name:
+            addrs.append(name + ".local")
+    except (OSError, subprocess.SubprocessError) as e:
+        sys.stderr.write("scutil: %s\n" % e)
+    _addr_cache.update(t=now, data=addrs)
+    return addrs
 
 
 def get_state(cfg):
@@ -545,7 +592,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "hideNumbers": cfg.get("hideNumbers", False),
                                         "iconMono": cfg.get("iconMono", False),
                                         "keepAwake": cfg.get("keepAwake", True),
-                                        "doubleTapQuit": cfg.get("doubleTapQuit", True), "pages": pages})
+                                        "doubleTapQuit": cfg.get("doubleTapQuit", True),
+                                        "addresses": lan_addresses(), "pages": pages})
             if path == "/api/state":
                 return self._json(200, get_state(cfg))
             if path == "/api/apps":
@@ -553,6 +601,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/shortcuts":
                 return self._json(200, list_shortcuts())
             return self._json(404, {"error": "Not found"})
+        if path == "/ping.gif":
+            return self._send(200, PING_GIF, "image/gif")
         if path.startswith("/siteicon/"):
             # Tylko strony z kafli w konfiguracji - serwer nie pobiera dowolnych adresów.
             host = path[len("/siteicon/"):].lower()
